@@ -16,6 +16,7 @@ class Store extends Model
 
     private static ?bool $supportsReservationScheduleColumns = null;
     private static ?bool $supportsCommercialNoticeColumns = null;
+    private static ?bool $supportsPromoModalColumns = null;
     private static ?bool $supportsSubdomainColumn = null;
     private static ?bool $supportsCustomDomainColumns = null;
     private static ?bool $supportsShippingMethodsColumn = null;
@@ -189,6 +190,10 @@ class Store extends Model
         'vision',
         'cover_image',
         'logo_image',
+        'promo_modal_enabled',
+        'promo_modal_image',
+        'promo_modal_link',
+        'promo_modal_frequency',
         'brand_color',
         'background_color',
         'text_color',
@@ -213,6 +218,9 @@ class Store extends Model
         'facebook_url',
         'tiktok_url',
         'meta_pixel_id',
+        'tiktok_pixel_id',
+        'tiktok_events_api_token',
+        'tiktok_test_event_code',
         'require_terms_acceptance',
         'terms_title',
         'terms_content',
@@ -223,6 +231,8 @@ class Store extends Model
 
     protected $casts = [
         'is_active' => 'boolean',
+        'promo_modal_enabled' => 'boolean',
+        'tiktok_events_api_token' => 'encrypted',
         'views_count' => 'integer',
         'announcement_items' => 'array',
         'free_shipping_minimum' => 'decimal:2',
@@ -646,6 +656,12 @@ class Store extends Model
     {
         return ($this->plan ?? self::PLAN_PRO) === self::PLAN_PREMIUM
             && self::supportsMetaPixelColumn();
+    }
+
+    public function allowsTikTokPixel(): bool
+    {
+        return ($this->plan ?? self::PLAN_PRO) === self::PLAN_PREMIUM
+            && Schema::hasColumn('stores', 'tiktok_pixel_id');
     }
 
     public function requiresTermsAcceptance(): bool
@@ -1183,6 +1199,14 @@ class Store extends Model
             && Schema::hasColumn('stores', 'free_shipping_minimum');
     }
 
+    public static function supportsPromoModalColumns(): bool
+    {
+        return self::$supportsPromoModalColumns ??= Schema::hasColumn('stores', 'promo_modal_enabled')
+            && Schema::hasColumn('stores', 'promo_modal_image')
+            && Schema::hasColumn('stores', 'promo_modal_link')
+            && Schema::hasColumn('stores', 'promo_modal_frequency');
+    }
+
     public static function supportsStoreLandingsTable(): bool
     {
         return self::$supportsStoreLandingsTable ??= Schema::hasTable('store_landings');
@@ -1549,6 +1573,12 @@ class Store extends Model
     {
         return $this->hasOne(StorePaymentAccount::class)
             ->where('provider', StorePaymentAccount::PROVIDER_WOMPI);
+    }
+
+    public function addiAccount()
+    {
+        return $this->hasOne(StorePaymentAccount::class)
+            ->where('provider', StorePaymentAccount::PROVIDER_ADDI);
     }
 
     public function categories()

@@ -343,10 +343,13 @@
 }
 
 .dashboard-stat-value {
-    display: block;
-    color: #312e81;
-    font-size: 38px;
-    line-height: 1;
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    color: #312e81 !important;
+    font-size: 38px !important;
+    font-weight: 900 !important;
+    line-height: 1.1 !important;
 }
 
 .dashboard-stat-note {
@@ -358,8 +361,8 @@
 }
 
 .dashboard-stat-card--sales {
-    background: linear-gradient(135deg, #111827 0%, #1f2937 100%);
-    border-color: #111827;
+    background: linear-gradient(135deg, #111827 0%, #1f2937 100%) !important;
+    border-color: #111827 !important;
 }
 
 .dashboard-stat-card--sales .dashboard-stat-label {
@@ -367,8 +370,8 @@
 }
 
 .dashboard-stat-card--sales .dashboard-stat-value {
-    color: #ffffff;
-    font-size: clamp(28px, 4vw, 38px);
+    color: #ffffff !important;
+    font-size: clamp(28px, 4vw, 38px) !important;
 }
 
 .dashboard-stat-card--sales .dashboard-stat-note {

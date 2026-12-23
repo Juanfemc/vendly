@@ -46,8 +46,9 @@
         'content_type' => 'product',
         'num_items' => (int) $order->items->sum('quantity'),
         'value' => (float) $order->total,
-        'currency' => 'COP',
+        'currency' => $order->currencyCode(),
         'order_id' => (string) $order->id,
+        'event_id' => 'purchase-' . $order->id,
     ];
 @endphp
 <body class="cart-page" style="--accent: {{ $brandTheme->color }};">

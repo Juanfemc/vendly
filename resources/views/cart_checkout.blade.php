@@ -76,20 +76,22 @@
     $whatsappAvailable = (bool) ($whatsappAvailable ?? ($store?->acceptsWhatsappCheckout() ?? false));
     $mercadoPagoAvailable = (bool) ($mercadoPagoAvailable ?? false);
     $wompiAvailable = (bool) ($wompiAvailable ?? false);
+    $addiAvailable = (bool) ($addiAvailable ?? false);
     $whatsappPaymentLabel = $isRestaurant ? 'Enviar pedido por WhatsApp' : ($isReservationStore ? 'Solicitar reserva por WhatsApp' : 'Finalizar pedido por WhatsApp');
     $defaultPaymentAction = $whatsappAvailable
         ? route('cart.whatsapp', ['store' => $store?->slug])
         : ($mercadoPagoAvailable
             ? route('cart.mercadopago', ['store' => $store?->slug])
-            : ($wompiAvailable ? route('cart.wompi', ['store' => $store?->slug]) : route('cart.whatsapp', ['store' => $store?->slug])));
+            : ($wompiAvailable ? route('cart.wompi', ['store' => $store?->slug]) : ($addiAvailable ? route('cart.addi', ['store' => $store?->slug]) : route('cart.whatsapp', ['store' => $store?->slug]))));
     $defaultPaymentLabel = $whatsappAvailable
         ? $whatsappPaymentLabel
-        : ($mercadoPagoAvailable ? 'Pagar con Mercado Pago' : ($wompiAvailable ? 'Pagar con Wompi' : 'Sin métodos de pago activos'));
-    $hasPaymentOptions = $whatsappAvailable || $mercadoPagoAvailable || $wompiAvailable;
+        : ($mercadoPagoAvailable ? 'Pagar con Mercado Pago' : ($wompiAvailable ? 'Pagar con Wompi' : ($addiAvailable ? 'Pagar con Addi' : 'Sin métodos de pago activos')));
+    $hasPaymentOptions = $whatsappAvailable || $mercadoPagoAvailable || $wompiAvailable || $addiAvailable;
     $availablePaymentNames = collect([
         $whatsappAvailable ? 'WhatsApp' : null,
         $mercadoPagoAvailable ? 'Mercado Pago' : null,
         $wompiAvailable ? 'Wompi' : null,
+        $addiAvailable ? 'Addi' : null,
     ])->filter()->values();
     $technologyCheckoutPaymentCopy = $hasPaymentOptions
         ? 'Confirma tus datos, elige el envío y paga con ' . $availablePaymentNames->join(', ', ' o ') . '.'
@@ -490,6 +492,25 @@
                                         <span class="checkout-payment-copy">
                                             <strong>Wompi</strong>
                                             <span class="checkout-payment-methods">Tarjetas, PSE y billeteras disponibles en Wompi.</span>
+                                        </span>
+                                    </label>
+                                @endif
+
+                                @if($addiAvailable)
+                                    <label class="checkout-payment-option">
+                                        <input
+                                            type="radio"
+                                            name="checkout_payment_choice"
+                                            value="addi"
+                                            data-payment-choice
+                                            data-payment-action="{{ route('cart.addi', ['store' => $store?->slug]) }}"
+                                            data-payment-label="Pagar con Addi"
+                                            @checked(! $whatsappAvailable && ! $mercadoPagoAvailable && ! $wompiAvailable)
+                                        >
+                                        <span class="checkout-payment-mark" style="color:#f97316;font-weight:900" aria-hidden="true">addi</span>
+                                        <span class="checkout-payment-copy">
+                                            <strong>Addi</strong>
+                                            <span class="checkout-payment-methods">Solicita financiación y paga tu compra a cuotas.</span>
                                         </span>
                                     </label>
                                 @endif

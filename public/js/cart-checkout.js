@@ -475,6 +475,13 @@
                 selected?.value === 'whatsapp' ? 'Contact' : 'PaymentIntent',
                 checkoutPayload,
             );
+
+            if (typeof window.vendlyTikTokTrack === 'function') {
+                window.vendlyTikTokTrack(
+                    selected?.value === 'whatsapp' ? 'Contact' : 'InitiateCheckout',
+                    checkoutPayload,
+                );
+            }
         }
 
         paymentSubmitButtons.forEach((button) => {

@@ -196,6 +196,7 @@
                     <summary><span>{!! $sidebarIcon('plug') !!}Integraciones</span></summary>
                     <div class="sidebar-submenu">
                         <a href="{{ route('admin.integrations.meta-pixel') }}" class="{{ $sidebarSubLinkClass('admin/integrations/meta-pixel') }}">Meta Pixel <span class="sidebar-plan-mini">Premium</span></a>
+                        <a href="{{ route('admin.integrations.tiktok-pixel') }}" class="{{ $sidebarSubLinkClass('admin/integrations/tiktok-pixel') }}">TikTok Pixel <span class="sidebar-plan-mini">Premium</span></a>
                     </div>
                 </details>
             </div>

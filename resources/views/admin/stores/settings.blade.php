@@ -467,6 +467,44 @@
         display: block;
     }
 
+    .promo-modal-upload {
+        display: grid;
+        grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+        gap: 16px;
+        align-items: center;
+    }
+
+    .promo-modal-upload__preview,
+    .promo-modal-upload__empty {
+        width: 220px;
+        aspect-ratio: 4 / 3;
+        border: 1px solid #d8e2ec;
+        border-radius: 10px;
+        object-fit: cover;
+        background: #f5f8fb;
+    }
+
+    .promo-modal-upload__empty {
+        display: grid;
+        place-items: center;
+        padding: 16px;
+        color: #66758a;
+        font-size: 13px;
+        text-align: center;
+    }
+
+    @media (max-width: 720px) {
+        .promo-modal-upload {
+            grid-template-columns: 1fr;
+        }
+
+        .promo-modal-upload__preview,
+        .promo-modal-upload__empty {
+            width: 100%;
+            max-width: 320px;
+        }
+    }
+
     .catalog-ai-button {
         min-height: 44px;
         border-color: #22e1a8;
@@ -1367,6 +1405,62 @@
                 <small>Los precios nuevos y existentes se interpretan en esta moneda. Las órdenes guardan la moneda usada al comprar.</small>
             </div>
         </section>
+
+        @if(\App\Models\Store::supportsPromoModalColumns())
+            <section class="catalog-settings-card promo-modal-settings-card">
+                <div class="catalog-card-head">
+                    <div class="catalog-card-title">
+                        <span class="catalog-card-icon" aria-hidden="true">↗</span>
+                        <div>
+                            <h3>Promoción de entrada</h3>
+                        </div>
+                    </div>
+                    <span class="catalog-pro-pill">Imagen</span>
+                </div>
+
+                <p class="catalog-help">Muestra una imagen promocional al entrar a la portada de tu tienda.</p>
+                <label class="catalog-switch">
+                    <input type="checkbox" name="promo_modal_enabled" value="1" @checked((bool) old('promo_modal_enabled', $store->promo_modal_enabled ?? false))>
+                    <i></i>
+                    <span>Mostrar promoción al entrar</span>
+                </label>
+
+                <div class="catalog-settings-grid catalog-settings-grid--two" style="margin-top:18px;">
+                    <div class="catalog-field">
+                        <label for="promo_modal_link">Enlace al hacer clic</label>
+                        <input id="promo_modal_link" type="url" name="promo_modal_link" value="{{ old('promo_modal_link', $store->promo_modal_link) }}" placeholder="https://tutienda.com/ofertas">
+                        <small>La imagen completa será clicable.</small>
+                    </div>
+                    <div class="catalog-field">
+                        <label for="promo_modal_frequency">Frecuencia</label>
+                        <select id="promo_modal_frequency" name="promo_modal_frequency">
+                            <option value="session" @selected(old('promo_modal_frequency', $store->promo_modal_frequency ?? 'session') === 'session')>Una vez por sesión</option>
+                            <option value="day" @selected(old('promo_modal_frequency', $store->promo_modal_frequency ?? 'session') === 'day')>Una vez al día</option>
+                            <option value="always" @selected(old('promo_modal_frequency', $store->promo_modal_frequency ?? 'session') === 'always')>En cada entrada</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="catalog-field" style="margin-top:18px;">
+                    <label for="promo_modal_image">Imagen promocional</label>
+                    <div class="promo-modal-upload">
+                        @if($store->promo_modal_image)
+                            <img src="{{ asset('storage/' . $store->promo_modal_image) }}" alt="Promoción actual" class="promo-modal-upload__preview">
+                        @else
+                            <div class="promo-modal-upload__empty">Sube una imagen horizontal o vertical</div>
+                        @endif
+                        <input id="promo_modal_image" type="file" name="promo_modal_image" accept="image/*" data-max-size="8388608">
+                    </div>
+                    @if($store->promo_modal_image)
+                        <label class="catalog-checkbox" style="margin-top:10px;">
+                            <input type="checkbox" name="remove_promo_modal_image" value="1">
+                            <span>Quitar imagen promocional</span>
+                        </label>
+                    @endif
+                    <small>Recomendado: 1200 × 900 px. Usa texto grande y deja espacio seguro en los bordes.</small>
+                </div>
+            </section>
+        @endif
 
         @if(\App\Models\Store::supportsGlobalDiscountColumns())
             <section class="catalog-settings-card">

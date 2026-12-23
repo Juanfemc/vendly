@@ -47,6 +47,7 @@ Route::post('/cart/coupon', [CartController::class, 'previewCoupon'])->middlewar
 Route::post('/cart/whatsapp', [CartController::class, 'whatsappFromCart'])->middleware('throttle:10,1')->name('cart.whatsapp');
 Route::post('/cart/mercadopago', [CartController::class, 'mercadoPagoFromCart'])->middleware('throttle:10,1')->name('cart.mercadopago');
 Route::post('/cart/wompi', [CartController::class, 'wompiFromCart'])->middleware('throttle:10,1')->name('cart.wompi');
+Route::post('/cart/addi', [CartController::class, 'addiFromCart'])->middleware('throttle:10,1')->name('cart.addi');
 Route::post('/productos/{product}/reviews', [ProductReviewController::class, 'store'])
     ->middleware('throttle:8,1')
     ->name('product.reviews.store');
@@ -58,12 +59,19 @@ Route::get('/cart/wompi/{order}/{result}', [CartController::class, 'wompiReturn'
     ->whereIn('result', ['success', 'failure', 'pending'])
     ->whereUuid('order')
     ->name('cart.wompi.return');
+Route::get('/cart/addi/{order}/{result}', [CartController::class, 'addiReturn'])
+    ->whereIn('result', ['success', 'failure', 'pending'])
+    ->whereUuid('order')
+    ->name('cart.addi.return');
 Route::post('/webhooks/mercadopago', [CartController::class, 'mercadoPagoWebhook'])
     ->middleware('throttle:120,1')
     ->name('cart.mercadopago.webhook');
 Route::post('/webhooks/wompi', [CartController::class, 'wompiWebhook'])
     ->middleware('throttle:120,1')
     ->name('cart.wompi.webhook');
+Route::post('/webhooks/addi', [CartController::class, 'addiWebhook'])
+    ->middleware('throttle:120,1')
+    ->name('cart.addi.webhook');
 Route::get('/webhooks/whatsapp', [WhatsAppWebhookController::class, 'verify'])
     ->middleware('throttle:30,1')
     ->name('whatsapp.webhook.verify');
@@ -108,6 +116,8 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::delete('/admin/product-reviews/{review}', [ProductReviewController::class, 'destroy'])->name('admin.product-reviews.destroy');
 
     Route::get('/admin/orders', [OrderController::class, 'index']);
+    Route::get('/admin/orders/{order}', [OrderController::class, 'show'])->name('admin.orders.show');
+    Route::patch('/admin/orders/{order}/shipping', [OrderController::class, 'updateShipping'])->name('admin.orders.shipping.update');
     Route::patch('/admin/orders/{order}/status', [OrderController::class, 'updateStatus'])->name('admin.orders.status');
     Route::patch('/admin/orders/{order}/manage', [OrderController::class, 'updateOrderAndPaymentStatus'])->name('admin.orders.manage');
     Route::patch('/admin/orders/{order}/payment-status', [OrderController::class, 'updatePaymentStatus'])->name('admin.orders.payment-status');
@@ -142,6 +152,9 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::post('/admin/payments/whatsapp', [PaymentSettingsController::class, 'updateWhatsApp'])->middleware('password.confirm')->name('admin.payments.whatsapp.update');
     Route::post('/admin/payments/wompi', [PaymentSettingsController::class, 'updateWompi'])->middleware('password.confirm')->name('admin.payments.wompi.update');
     Route::post('/admin/payments/mercadopago', [PaymentSettingsController::class, 'updateMercadoPago'])->middleware('password.confirm')->name('admin.payments.mercadopago.update');
+    Route::post('/admin/payments/addi', [PaymentSettingsController::class, 'updateAddi'])->middleware('password.confirm')->name('admin.payments.addi.update');
+    Route::get('/admin/integrations/tiktok-pixel', [StoreController::class, 'tikTokPixel'])->name('admin.integrations.tiktok-pixel');
+    Route::post('/admin/integrations/tiktok-pixel', [StoreController::class, 'updateTikTokPixel'])->name('admin.integrations.tiktok-pixel.update');
     Route::get('/admin/payments/mercadopago/connect', [PaymentSettingsController::class, 'connectMercadoPago'])->middleware('password.confirm')->name('admin.payments.mercadopago.connect');
     Route::get('/admin/payments/mercadopago/callback', [PaymentSettingsController::class, 'mercadoPagoCallback'])->name('admin.payments.mercadopago.callback');
     Route::get('/admin/store-visits', [StoreController::class, 'visits'])->name('admin.store.visits');

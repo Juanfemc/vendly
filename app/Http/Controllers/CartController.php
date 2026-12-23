@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\CheckoutRequest;
+use App\Jobs\SendTikTokPurchaseEvent;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\Store;
@@ -10,6 +11,7 @@ use App\Models\StoreLanding;
 use App\Models\StorePaymentAccount;
 use App\Models\ColombiaLocation;
 use App\Services\AdminUpdateService;
+use App\Services\AddiConfigurationService;
 use App\Services\CartService;
 use App\Services\CheckoutService;
 use App\Services\DiscountCouponService;
@@ -42,6 +44,7 @@ class CartController extends Controller
         private MercadoPagoCheckoutService $mercadoPagoCheckoutService,
         private MercadoPagoOAuthService $mercadoPagoOAuthService,
         private WompiCheckoutService $wompiCheckoutService,
+        private AddiConfigurationService $addiConfigurationService,
         private StorefrontUrlService $storefrontUrls,
     ) {
     }
@@ -122,6 +125,9 @@ class CartController extends Controller
         $wompiAccount = $store?->wompiAccount()->first();
         $wompiAvailable = $onlineCurrencySupported && ($store?->allowsOnlinePayments() ?? false)
             && ($wompiAccount?->isWompiReady() ?? false);
+        $addiAccount = $store?->addiAccount()->first();
+        $addiAvailable = $onlineCurrencySupported && ($store?->allowsOnlinePayments() ?? false)
+            && ($addiAccount && $this->addiConfigurationService->isAvailable($addiAccount, (int) round($total)));
         $isSingleProductLandingCheckout = $this->isSingleProductLandingCheckout($store);
         $shippingMethodCollection = collect($shippingMethods);
         $firstShippingMethod = $shippingMethodCollection->first();
@@ -130,7 +136,7 @@ class CartController extends Controller
         $initialShippingCost = (float) (($localDelivery['cost'] ?? null) ?? ($selectedShipping['checkout_cost'] ?? 0));
         $discount = $this->discountPreviewForView($store, old('discount_code'), $total, $initialShippingCost);
 
-        return view('cart_checkout', compact('cart', 'store', 'total', 'shippingMethods', 'localDelivery', 'colombiaDepartments', 'colombiaLocations', 'whatsappAvailable', 'mercadoPagoAvailable', 'wompiAvailable', 'discount', 'isSingleProductLandingCheckout'));
+        return view('cart_checkout', compact('cart', 'store', 'total', 'shippingMethods', 'localDelivery', 'colombiaDepartments', 'colombiaLocations', 'whatsappAvailable', 'mercadoPagoAvailable', 'wompiAvailable', 'addiAvailable', 'discount', 'isSingleProductLandingCheckout'));
     }
 
     public function previewCoupon(Request $request): JsonResponse
@@ -340,6 +346,9 @@ class CartController extends Controller
         }
 
         $order->refresh()->loadMissing('store', 'items');
+        if ($order->payment_status === Order::PAYMENT_STATUS_APPROVED) {
+            SendTikTokPurchaseEvent::dispatch($order->id)->afterResponse();
+        }
         $store = $order->store;
         $storeUrl = $store ? $this->storefrontUrls->home($store, request()) : url('/');
 
@@ -395,6 +404,62 @@ class CartController extends Controller
         return redirect()->away($checkoutUrl);
     }
 
+    public function addiFromCart(CheckoutRequest $request)
+    {
+        $checkout = $this->checkoutContext($request);
+
+        if ($checkout instanceof RedirectResponse) {
+            return $checkout;
+        }
+
+        ['validated' => $validated, 'store' => $store, 'cart' => $cart] = $checkout;
+
+        if (! $store->allowsOnlinePayments() || $store->currencyCode() !== 'COP') {
+            return redirect()->route('cart.index', ['store' => $store->slug])->with('error', 'Addi solo está disponible para pagos online en COP.');
+        }
+
+        $account = $store->addiAccount()->first();
+
+        $paymentData = [
+            'payment_method' => Order::PAYMENT_METHOD_ADDI,
+            'payment_provider' => StorePaymentAccount::PROVIDER_ADDI,
+            'payment_status' => Order::PAYMENT_STATUS_PENDING,
+        ];
+
+        if (Order::supportsPaymentExpirationColumn()) {
+            $paymentData['payment_expires_at'] = now()->addHours(2);
+        }
+
+        $order = $this->checkoutService->createOrder($store, $cart, $validated, $paymentData);
+
+        if (! $account || ! $this->addiConfigurationService->isAvailable($account, (int) round((float) $order->total)) ) {
+            $this->checkoutService->deleteOrderAndReleaseStock($order);
+
+            return redirect()->route('cart.index', ['store' => $store->slug])
+                ->withInput()
+                ->with('error', 'Addi no está disponible para el monto final de este pedido.');
+        }
+
+        try {
+            $application = $this->addiConfigurationService->createApplication($account, $order);
+        } catch (ConnectionException|RequestException|\RuntimeException) {
+            $this->checkoutService->deleteOrderAndReleaseStock($order);
+
+            return redirect()->route('cart.index', ['store' => $store->slug])
+                ->withInput()
+                ->with('error', 'No se pudo iniciar el pago con Addi. Intenta nuevamente.');
+        }
+
+        $order->update([
+            'payment_provider_reference' => $application['reference'],
+            'payment_preference_id' => $application['reference'],
+        ]);
+        $this->storeNotificationService->notifyNewOrder($order);
+        $this->cartService->forgetCartForStore($store);
+
+        return redirect()->away($application['redirect_url']);
+    }
+
     public function wompiReturn(Order $order, string $result)
     {
         $paymentConfirmationPending = false;
@@ -410,8 +475,26 @@ class CartController extends Controller
         }
 
         $order->refresh()->loadMissing('store', 'items');
+        if ($order->payment_status === Order::PAYMENT_STATUS_APPROVED) {
+            SendTikTokPurchaseEvent::dispatch($order->id)->afterResponse();
+        }
         $store = $order->store;
         $storeUrl = $store ? $this->storefrontUrls->home($store, request()) : url('/');
+
+        return view('payment_return', compact('order', 'store', 'storeUrl', 'result', 'paymentConfirmationPending'));
+    }
+
+    public function addiReturn(Order $order, string $result)
+    {
+        abort_unless($order->payment_method === Order::PAYMENT_METHOD_ADDI, 404);
+
+        $order->refresh()->loadMissing('store', 'items');
+        if ($order->payment_status === Order::PAYMENT_STATUS_APPROVED) {
+            SendTikTokPurchaseEvent::dispatch($order->id)->afterResponse();
+        }
+        $store = $order->store;
+        $storeUrl = $store ? $this->storefrontUrls->home($store, request()) : url('/');
+        $paymentConfirmationPending = $order->payment_status === Order::PAYMENT_STATUS_PENDING;
 
         return view('payment_return', compact('order', 'store', 'storeUrl', 'result', 'paymentConfirmationPending'));
     }
@@ -451,6 +534,8 @@ class CartController extends Controller
 
         if (($sync['approved_now'] ?? false) && ($sync['order'] ?? null) instanceof Order) {
             $order = $sync['order'];
+
+            SendTikTokPurchaseEvent::dispatch($order->id)->afterResponse();
 
             $this->adminUpdateService->record(
                 'Pedido pagado',
@@ -510,6 +595,7 @@ class CartController extends Controller
             $this->checkoutService->releaseStockForUnpaidOnlinePaymentOrder($order->refresh());
 
             if ($approvedNow) {
+                SendTikTokPurchaseEvent::dispatch($order->id)->afterResponse();
                 $this->adminUpdateService->record(
                     'Pedido pagado',
                     'Pedido #' . $order->id . ' fue aprobado por Wompi',
@@ -528,6 +614,40 @@ class CartController extends Controller
         }
 
         return response('OK', 200);
+    }
+
+    public function addiWebhook(Request $request): Response
+    {
+        $payload = $request->all();
+        $reference = (string) ($payload['orderId'] ?? $payload['order_id'] ?? $payload['orderID'] ?? '');
+
+        if ($reference === '') {
+            return response()->json($payload, 200);
+        }
+
+        $order = Order::where('admin_token', $reference)
+            ->where('payment_method', Order::PAYMENT_METHOD_ADDI)
+            ->first();
+
+        if (! $order) {
+            return response()->json($payload, 200);
+        }
+
+        $account = $order->store?->addiAccount()->first();
+
+        if (! $account || ! $this->addiConfigurationService->hasValidCallbackCredentials($account, $request)) {
+            return response()->json(['error' => 'Invalid callback credentials'], 401);
+        }
+
+        $approvedNow = $this->addiConfigurationService->applyCallbackToOrder($order, $payload);
+        $this->checkoutService->releaseStockForUnpaidOnlinePaymentOrder($order->refresh());
+
+        if ($approvedNow) {
+            SendTikTokPurchaseEvent::dispatch($order->id)->afterResponse();
+            $this->adminUpdateService->record('Pedido pagado', 'Pedido #' . $order->id . ' fue aprobado por Addi', 'pedido', '/admin/orders');
+        }
+
+        return response()->json($payload, 200);
     }
 
     private function syncMercadoPagoWebhookPayment(Request $request, string $paymentId): array

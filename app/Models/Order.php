@@ -10,9 +10,27 @@ class Order extends Model
 {
     use HasAdminRouteKey;
 
+    private static ?bool $supportsStatusHistoryTable = null;
+
+    protected static function booted(): void
+    {
+        static::created(function (Order $order) {
+            $order->recordStatusHistory('Pedido recibido.');
+        });
+
+        static::updated(function (Order $order) {
+            if (! $order->wasChanged(['status', 'payment_status'])) {
+                return;
+            }
+
+            $order->recordStatusHistory('Estado del pedido actualizado.');
+        });
+    }
+
     public const PAYMENT_METHOD_WHATSAPP = 'whatsapp';
     public const PAYMENT_METHOD_MERCADOPAGO = 'mercadopago';
     public const PAYMENT_METHOD_WOMPI = 'wompi';
+    public const PAYMENT_METHOD_ADDI = 'addi';
 
     public const PAYMENT_STATUS_NOT_REQUIRED = 'not_required';
     public const PAYMENT_STATUS_PENDING = 'pending';
@@ -39,6 +57,7 @@ class Order extends Model
         self::PAYMENT_METHOD_WHATSAPP => 'WhatsApp',
         self::PAYMENT_METHOD_MERCADOPAGO => 'Mercado Pago',
         self::PAYMENT_METHOD_WOMPI => 'Wompi',
+        self::PAYMENT_METHOD_ADDI => 'Addi',
     ];
 
     public const PAYMENT_STATUS_LABELS = [
@@ -64,6 +83,10 @@ class Order extends Model
         'notes',
         'shipping_method',
         'shipping_cost',
+        'shipping_carrier',
+        'tracking_number',
+        'tracking_url',
+        'shipped_at',
         'status',
         'payment_method',
         'payment_provider',
@@ -97,6 +120,7 @@ class Order extends Model
         'discount_amount' => 'decimal:2',
         'paid_at' => 'datetime',
         'payment_expires_at' => 'datetime',
+        'shipped_at' => 'datetime',
         'terms_accepted_at' => 'datetime',
         'stock_restored_at' => 'datetime',
     ];
@@ -139,6 +163,19 @@ class Order extends Model
     {
         return Schema::hasColumn('orders', 'shipping_method')
             && Schema::hasColumn('orders', 'shipping_cost');
+    }
+
+    public static function supportsShippingTrackingColumns(): bool
+    {
+        return Schema::hasColumn('orders', 'shipping_carrier')
+            && Schema::hasColumn('orders', 'tracking_number')
+            && Schema::hasColumn('orders', 'tracking_url')
+            && Schema::hasColumn('orders', 'shipped_at');
+    }
+
+    public static function supportsStatusHistoryTable(): bool
+    {
+        return self::$supportsStatusHistoryTable ??= Schema::hasTable('order_status_histories');
     }
 
     public static function supportsTermsAcceptanceColumns(): bool
@@ -220,6 +257,26 @@ class Order extends Model
     public function discountCoupon()
     {
         return $this->belongsTo(\App\Models\DiscountCoupon::class, 'discount_coupon_id');
+    }
+
+    public function statusHistories()
+    {
+        return $this->hasMany(OrderStatusHistory::class)->latest();
+    }
+
+    public function recordStatusHistory(string $note): void
+    {
+        if (! self::supportsStatusHistoryTable()) {
+            return;
+        }
+
+        OrderStatusHistory::create([
+            'order_id' => $this->id,
+            'status' => $this->status,
+            'payment_status' => $this->payment_status,
+            'changed_by' => auth()->id(),
+            'note' => $note,
+        ]);
     }
 
     public function stockRestoredBy()

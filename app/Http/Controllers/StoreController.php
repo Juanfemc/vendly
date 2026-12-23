@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreRequest;
 use App\Http\Requests\StoreConfigurationRequest;
 use App\Http\Requests\StoreMetaPixelRequest;
+use App\Http\Requests\StoreTikTokPixelRequest;
 use App\Http\Requests\StoreSettingsRequest;
 use App\Http\Requests\StoreWithUserRequest;
 use App\Models\ColombiaLocation;
@@ -532,6 +533,48 @@ class StoreController extends Controller
         ]);
 
         return redirect()->route('admin.integrations.meta-pixel')->with('success', 'Meta Pixel actualizado.');
+    }
+
+    public function tikTokPixel()
+    {
+        $user = auth()->user();
+        $store = $user?->store;
+        if (request()->filled('store_id')) {
+            $store = $user?->stores()->whereKey(request()->integer('store_id'))->first();
+        }
+        $store ??= $user?->stores()->first();
+
+        abort_if(! $store, 404);
+        $this->authorize('update', $store);
+
+        return view('admin.stores.tiktok-pixel', compact('store'));
+    }
+
+    public function updateTikTokPixel(StoreTikTokPixelRequest $request): RedirectResponse
+    {
+        $user = auth()->user();
+        $store = $user?->store;
+        if ($request->filled('store_id')) {
+            $store = $user?->stores()->whereKey($request->integer('store_id'))->first();
+        }
+        $store ??= $user?->stores()->first();
+
+        abort_if(! $store, 404);
+        $this->authorize('update', $store);
+
+        abort_unless(Schema::hasColumn('stores', 'tiktok_pixel_id'), 503);
+
+        $store->forceFill([
+            'tiktok_pixel_id' => $store->allowsTikTokPixel() ? $request->input('tiktok_pixel_id') : null,
+            'tiktok_events_api_token' => $request->boolean('clear_tiktok_events_api_token')
+                ? null
+                : (filled($request->input('tiktok_events_api_token'))
+                ? $request->input('tiktok_events_api_token')
+                : $store->tiktok_events_api_token),
+            'tiktok_test_event_code' => $request->input('tiktok_test_event_code'),
+        ])->save();
+
+        return redirect()->route('admin.integrations.tiktok-pixel', ['store_id' => $store->id])->with('success', 'TikTok Pixel actualizado.');
     }
 
     private function enforcePlanLimits(Store $store): void

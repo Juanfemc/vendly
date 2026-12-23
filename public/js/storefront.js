@@ -1644,6 +1644,10 @@
                     window.vendlyMetaPixelTrack(data.meta_event.event, data.meta_event.payload || {});
                 }
 
+                if (data.meta_event && typeof window.vendlyTikTokTrack === 'function') {
+                    window.vendlyTikTokTrack(data.meta_event.event, data.meta_event.payload || {});
+                }
+
                 if (cartDrawerToggle) {
                     cartDrawerToggle.checked = true;
                     syncStoreCartDrawer();
@@ -1884,4 +1888,54 @@
 
     bindAddToCartForms();
     initializeInfiniteProducts();
+})();
+(() => {
+    const modal = document.querySelector('[data-promo-modal]');
+
+    if (!modal) {
+        return;
+    }
+
+    const dialog = modal.querySelector('.store-promo-modal__dialog');
+    const closeButtons = modal.querySelectorAll('[data-promo-modal-close]');
+    const key = modal.dataset.promoModalKey;
+    const frequency = modal.dataset.promoModalFrequency || 'session';
+    const storage = frequency === 'day' ? window.localStorage : window.sessionStorage;
+    const today = new Date().toISOString().slice(0, 10);
+    const storedValue = storage.getItem(key);
+    const shouldShow = frequency === 'always'
+        || ! storedValue
+        || (frequency === 'day' && storedValue !== today);
+    let lastFocusedElement = null;
+
+    if (!shouldShow) {
+        return;
+    }
+
+    const close = () => {
+        modal.hidden = true;
+        document.body.classList.remove('store-promo-modal-open');
+        if (lastFocusedElement instanceof HTMLElement) {
+            lastFocusedElement.focus();
+        }
+    };
+
+    const open = () => {
+        lastFocusedElement = document.activeElement;
+        modal.hidden = false;
+        document.body.classList.add('store-promo-modal-open');
+        dialog?.focus();
+        if (frequency !== 'always') {
+            storage.setItem(key, frequency === 'day' ? today : '1');
+        }
+    };
+
+    closeButtons.forEach((button) => button.addEventListener('click', close));
+    window.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && ! modal.hidden) {
+            close();
+        }
+    });
+
+    window.requestAnimationFrame(open);
 })();

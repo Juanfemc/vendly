@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Store;
 use App\Models\StorePaymentAccount;
 use App\Services\MercadoPagoOAuthService;
+use App\Services\AddiConfigurationService;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,8 +25,9 @@ class PaymentSettingsController extends Controller
 
         $mercadoPagoAccount = $store->mercadoPagoAccount()->first();
         $wompiAccount = $store->wompiAccount()->first();
+        $addiAccount = $store->addiAccount()->first();
 
-        return view('admin.payments.index', compact('store', 'mercadoPagoAccount', 'wompiAccount'));
+        return view('admin.payments.index', compact('store', 'mercadoPagoAccount', 'wompiAccount', 'addiAccount'));
     }
 
     public function updateWhatsApp(Request $request): RedirectResponse
@@ -152,6 +154,83 @@ class PaymentSettingsController extends Controller
         return redirect()
             ->route('admin.payments.index')
             ->with('success', $enabled ? 'Mercado Pago fue activado en el checkout.' : 'Mercado Pago fue desactivado en el checkout.');
+    }
+
+    public function updateAddi(Request $request, AddiConfigurationService $addiConfiguration): RedirectResponse
+    {
+        $store = $this->currentStoreOrFail();
+
+        abort_unless($store->allowsOnlinePayments(), 403);
+
+        $current = $store->addiAccount()->first();
+        $validator = Validator::make($request->all(), [
+            'enabled' => ['nullable', 'boolean'],
+            'mode' => ['required', 'in:' . StorePaymentAccount::MODE_SANDBOX . ',' . StorePaymentAccount::MODE_PRODUCTION],
+            'client_id' => ['nullable', 'string', 'max:1000'],
+            'client_secret' => ['nullable', 'string', 'max:1000'],
+            'ally_slug' => ['required', 'string', 'max:255'],
+            'callback_username' => ['nullable', 'string', 'max:255'],
+            'callback_password' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        if ($validator->fails()) {
+            return back()->withErrors($validator)->withInput($request->except(['client_secret', 'callback_password']));
+        }
+
+        $validated = $validator->validated();
+        $clientId = trim((string) ($validated['client_id'] ?? '')) ?: $current?->public_key;
+        $clientSecret = trim((string) ($validated['client_secret'] ?? '')) ?: $current?->private_key;
+        $callbackUsername = trim((string) ($validated['callback_username'] ?? '')) ?: $current?->provider_user_id;
+        $callbackPassword = trim((string) ($validated['callback_password'] ?? '')) ?: $current?->events_secret;
+        $enabled = $request->boolean('enabled');
+
+        if ($enabled && (! $clientId || ! $clientSecret || ! $callbackUsername || ! $callbackPassword)) {
+            return back()
+                ->withErrors(['client_id' => 'Completa las credenciales de Addi y las credenciales Basic Auth del webhook para activarlo.'])
+                ->withInput($request->except(['client_secret', 'callback_password']));
+        }
+
+        if ($enabled && $validated['mode'] === StorePaymentAccount::MODE_PRODUCTION) {
+            return back()
+                ->withErrors(['mode' => 'La activación de Addi en producción requiere completar la certificación del comercio.'])
+                ->withInput($request->except(['client_secret', 'callback_password']));
+        }
+
+        $account = StorePaymentAccount::updateAddiCredentials($store, [
+            'client_id' => $clientId,
+            'client_secret' => $clientSecret,
+            'mode' => $validated['mode'],
+            'settings' => [
+                'ally_slug' => trim($validated['ally_slug']),
+                'ally_verified' => false,
+            ],
+            'callback_username' => $callbackUsername,
+            'callback_password' => $callbackPassword,
+            'connected_at' => $enabled ? ($current?->connected_at ?? now()) : $current?->connected_at,
+            'disconnected_at' => $enabled ? null : now(),
+            'status' => StorePaymentAccount::STATUS_DISCONNECTED,
+        ]);
+
+        if ($enabled) {
+            try {
+                $verification = $addiConfiguration->verifyAlly($account);
+            } catch (ConnectionException|RequestException) {
+                $verification = ['valid' => false, 'message' => 'No se pudo conectar con Addi. Intenta nuevamente.'];
+            }
+
+            if (! ($verification['valid'] ?? false)) {
+                return redirect()->route('admin.payments.index')->with('error', $verification['message'] ?? 'No se pudo validar Addi.');
+            }
+
+            $account->forceFill([
+                'status' => StorePaymentAccount::STATUS_DISCONNECTED,
+                'connected_at' => $account->connected_at,
+                'disconnected_at' => now(),
+                'settings' => array_merge($account->addiSettings(), ['ally_verified' => true]),
+            ])->save();
+        }
+
+        return redirect()->route('admin.payments.index')->with('success', $enabled ? 'El comercio Addi fue validado en sandbox. El checkout aún requiere certificación.' : 'Addi fue desactivado.');
     }
 
     public function connectMercadoPago(MercadoPagoOAuthService $mercadoPago): RedirectResponse

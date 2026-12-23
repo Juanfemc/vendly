@@ -766,6 +766,55 @@ test('storefront repeats a single commercial notice without leaving the bar empt
     expect(substr_count($response->getContent(), 'Solo hoy 15% de descuento'))->toBe(8);
 });
 
+test('store settings save and render an image-only promotional modal', function () {
+    Storage::fake('public');
+
+    $storeUser = User::factory()->create([
+        'active_starts_at' => now()->subDay(),
+        'active_ends_at' => now()->addDay(),
+    ]);
+    $store = Store::create([
+        'user_id' => $storeUser->id,
+        'name' => 'Tienda Modal Promo',
+        'slug' => 'tienda-modal-promo',
+        'whatsapp' => '573001112233',
+        'business_type' => 'store',
+        'is_active' => true,
+    ]);
+
+    $this->actingAs($storeUser)
+        ->post('/admin/store-settings', [
+            'name' => $store->name,
+            'business_type' => $store->business_type,
+            'whatsapp' => $store->whatsapp,
+            'promo_modal_enabled' => 1,
+            'promo_modal_link' => 'https://example.com/ofertas',
+            'promo_modal_frequency' => 'day',
+            'promo_modal_image' => UploadedFile::fake()->image('promo.jpg', 1200, 900),
+            'brand_color' => '#111111',
+            'background_color' => '#ffffff',
+            'font_family' => 'system',
+            'responsive_product_columns' => 2,
+            'show_hero_products_action' => 0,
+        ])
+        ->assertRedirect('/admin/store-settings');
+
+    $store->refresh();
+
+    expect($store->promo_modal_enabled)->toBeTrue()
+        ->and($store->promo_modal_link)->toBe('https://example.com/ofertas')
+        ->and($store->promo_modal_frequency)->toBe('day')
+        ->and($store->promo_modal_image)->not->toBeNull();
+
+    Storage::disk('public')->assertExists($store->promo_modal_image);
+
+    $this->get('/tienda-modal-promo')
+        ->assertOk()
+        ->assertSee('data-promo-modal', false)
+        ->assertSee('store-promo-modal__image', false)
+        ->assertSee('https://example.com/ofertas', false);
+});
+
 test('basic plan hides commercial notices and clears them when settings are saved', function () {
     $storeUser = User::factory()->create([
         'active_starts_at' => now()->subDay(),

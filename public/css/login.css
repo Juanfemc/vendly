@@ -83,10 +83,55 @@ body.login-page {
     border: 1px solid #d8d8d8;
     border-radius: 999px;
     background: #fafafa;
-    padding: 13px 16px 13px 42px;
+    padding: 13px 48px 13px 42px;
     font-size: 14px;
     outline: none;
     color: #171717;
+}
+
+.password-toggle {
+    position: absolute;
+    top: 50%;
+    right: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: #6f6f6f;
+    cursor: pointer;
+    transform: translateY(-50%);
+}
+
+.password-toggle:hover {
+    background: #fff0e6;
+    color: #ff6a00;
+}
+
+.password-toggle:focus-visible {
+    outline: 2px solid #ff6a00;
+    outline-offset: 2px;
+}
+
+.password-toggle__icon {
+    width: 19px;
+    height: 19px;
+}
+
+.password-toggle__icon--hide {
+    display: none;
+}
+
+.password-toggle[aria-pressed="true"] .password-toggle__icon--show {
+    display: none;
+}
+
+.password-toggle[aria-pressed="true"] .password-toggle__icon--hide {
+    display: block;
 }
 
 .input:focus {

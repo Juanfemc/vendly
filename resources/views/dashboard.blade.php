@@ -157,10 +157,10 @@
     </div>
 
     <div class="dashboard-admin-stats">
-        <div class="card dashboard-stat-card dashboard-stat-card--sales">
-            <span class="dashboard-stat-label">Total de ventas</span>
-            <strong class="dashboard-stat-value">$ {{ number_format($totalSales ?? 0, 0, ',', '.') }}</strong>
-            <small class="dashboard-stat-note">{{ $metricsPeriodLabel ?? 'Mensual' }}</small>
+        <div class="card dashboard-stat-card dashboard-stat-card--sales" style="background: #111827 !important; border-color: #111827 !important; color: #ffffff !important;">
+            <span class="dashboard-stat-label" style="color: rgba(255, 255, 255, .72) !important;">Total de ventas</span>
+            <strong class="dashboard-stat-value" style="display: block !important; visibility: visible !important; opacity: 1 !important; color: #ffffff !important;">$ {{ number_format($totalSales ?? 0, 0, ',', '.') }}</strong>
+            <small class="dashboard-stat-note" style="color: rgba(255, 255, 255, .72) !important;">{{ $metricsPeriodLabel ?? 'Mensual' }}</small>
         </div>
 
         <div class="card dashboard-stat-card">
@@ -489,6 +489,26 @@
             <span class="vendly-home-status-pill {{ !empty($subscriptionExpired) ? 'is-warning' : '' }}">
                 {{ !empty($subscriptionExpired) ? 'Requiere activación' : 'Activa' }}
             </span>
+        </div>
+
+        <div class="dashboard-admin-stats dashboard-admin-stats--store">
+            <div class="card dashboard-stat-card dashboard-stat-card--sales" style="background: #111827 !important; border-color: #111827 !important; color: #ffffff !important;">
+                <span class="dashboard-stat-label" style="color: rgba(255, 255, 255, .72) !important;">Total de ventas</span>
+                <strong class="dashboard-stat-value" style="display: block !important; visibility: visible !important; opacity: 1 !important; color: #ffffff !important;">$ {{ number_format($totalSales ?? 0, 0, ',', '.') }}</strong>
+                <small class="dashboard-stat-note" style="color: rgba(255, 255, 255, .72) !important;">Pedidos pagados y enviados</small>
+            </div>
+
+            <div class="card dashboard-stat-card">
+                <span class="dashboard-stat-label">Pedidos</span>
+                <strong class="dashboard-stat-value">{{ number_format($ordersCount ?? 0, 0, ',', '.') }}</strong>
+                <small class="dashboard-stat-note">Pedidos registrados</small>
+            </div>
+
+            <div class="card dashboard-stat-card">
+                <span class="dashboard-stat-label">Productos</span>
+                <strong class="dashboard-stat-value">{{ number_format($productsCount ?? 0, 0, ',', '.') }}</strong>
+                <small class="dashboard-stat-note">Productos publicados</small>
+            </div>
         </div>
 
         <div class="vendly-home-section">

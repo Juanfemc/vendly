@@ -3,6 +3,8 @@
     $metaPixelId = $pixelStore?->allowsMetaPixel() ? trim((string) $pixelStore->meta_pixel_id) : '';
 @endphp
 
+@include('storefront.partials.tiktok-pixel', ['store' => $pixelStore])
+
 @if($metaPixelId !== '' && preg_match('/^[0-9]+$/', $metaPixelId))
     <script>
         !function(f,b,e,v,n,t,s)

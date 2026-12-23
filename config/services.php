@@ -60,6 +60,15 @@ return [
         'webhook_idempotency_ttl_minutes' => (int) env('WOMPI_WEBHOOK_IDEMPOTENCY_TTL_MINUTES', 1440),
     ],
 
+    'addi' => [
+        'config_url_sandbox' => env('ADDI_CONFIG_URL_SANDBOX', 'https://channels-public-api.addi.com'),
+        'config_url_production' => env('ADDI_CONFIG_URL_PRODUCTION', 'https://channels-public-api.addi.com'),
+        'auth_url_sandbox' => env('ADDI_AUTH_URL_SANDBOX'),
+        'auth_url_production' => env('ADDI_AUTH_URL_PRODUCTION'),
+        'application_url_sandbox' => env('ADDI_APPLICATION_URL_SANDBOX'),
+        'application_url_production' => env('ADDI_APPLICATION_URL_PRODUCTION'),
+    ],
+
     'openai' => [
         'key' => env('OPENAI_API_KEY'),
         'model' => env('OPENAI_MODEL', 'gpt-4.1-mini'),
@@ -91,6 +100,10 @@ return [
         'conversions_access_token' => env('META_CONVERSIONS_ACCESS_TOKEN'),
         'graph_version' => env('META_GRAPH_VERSION', 'v24.0'),
         'test_event_code' => env('META_TEST_EVENT_CODE'),
+    ],
+
+    'tiktok' => [
+        'events_api_url' => env('TIKTOK_EVENTS_API_URL', 'https://business-api.tiktok.com/open_api/v1.3/event/track/'),
     ],
 
     'turnstile' => [

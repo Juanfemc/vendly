@@ -9,13 +9,15 @@
     <script>
         (function () {
             var run = function () {
+                var tikTokEventName = @js($metaPixelEventName) === 'Purchase' ? 'CompletePayment' : @js($metaPixelEventName);
                 if (@js($metaPixelEventKey) !== '' && typeof window.vendlyMetaPixelTrackOnce === 'function') {
                     window.vendlyMetaPixelTrackOnce(@js($metaPixelEventKey), @js($metaPixelEventName), @js($metaPixelPayload));
-                    return;
+                } else if (typeof window.vendlyMetaPixelTrack === 'function') {
+                    window.vendlyMetaPixelTrack(@js($metaPixelEventName), @js($metaPixelPayload));
                 }
 
-                if (typeof window.vendlyMetaPixelTrack === 'function') {
-                    window.vendlyMetaPixelTrack(@js($metaPixelEventName), @js($metaPixelPayload));
+                if (typeof window.vendlyTikTokTrack === 'function') {
+                    window.vendlyTikTokTrack(tikTokEventName, @js($metaPixelPayload));
                 }
             };
 

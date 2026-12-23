@@ -115,6 +115,21 @@ trait ValidatesStoreProfile
             'ai_generated_cover_path' => ['nullable', 'string', 'max:255'],
             'logo_image' => ['nullable', 'image', 'max:4096'],
             'ai_generated_logo_path' => ['nullable', 'string', 'max:255'],
+            'promo_modal_image' => ['nullable', 'image', 'max:8192'],
+            'remove_promo_modal_image' => ['nullable', 'boolean'],
+            'promo_modal_enabled' => ['nullable', 'boolean'],
+            'promo_modal_link' => [
+                'nullable',
+                'string',
+                'max:255',
+                function (string $attribute, mixed $value, \Closure $fail) {
+                    $value = trim((string) $value);
+                    if ($value !== '' && ! str_starts_with($value, '/') && ! filter_var($value, FILTER_VALIDATE_URL)) {
+                        $fail('Usa una URL completa o una ruta interna que empiece por /.');
+                    }
+                },
+            ],
+            'promo_modal_frequency' => ['nullable', Rule::in(['session', 'day', 'always'])],
             'brand_color' => ['nullable', 'regex:/^#?(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/'],
             'background_color' => ['nullable', 'regex:/^#?(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/'],
             'text_color' => ['nullable', 'regex:/^#?(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/'],
@@ -207,6 +222,16 @@ trait ValidatesStoreProfile
             }
         } else {
             unset($data['custom_domain'], $data['custom_domain_status'], $data['custom_domain_verified_at']);
+        }
+
+        if (Store::supportsPromoModalColumns() && in_array('promo_modal_enabled', $fields, true)) {
+            $data['promo_modal_enabled'] = $this->boolean('promo_modal_enabled', false);
+            $data['promo_modal_link'] = trim((string) ($data['promo_modal_link'] ?? '')) ?: null;
+            $data['promo_modal_frequency'] = in_array($data['promo_modal_frequency'] ?? null, ['session', 'day', 'always'], true)
+                ? $data['promo_modal_frequency']
+                : 'session';
+        } else {
+            unset($data['promo_modal_enabled'], $data['promo_modal_link'], $data['promo_modal_frequency']);
         }
 
         $data['responsive_product_columns'] = (int) ($data['responsive_product_columns'] ?? 2);

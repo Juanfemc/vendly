@@ -49,6 +49,14 @@ class StoreFileService
             $data['logo_image'] = $generatedLogo;
         }
 
+        if ($request->hasFile('promo_modal_image')) {
+            $this->deletePublicFile($store->promo_modal_image);
+            $data['promo_modal_image'] = $request->file('promo_modal_image')->store('stores', 'public');
+        } elseif ($request->boolean('remove_promo_modal_image')) {
+            $this->deletePublicFile($store->promo_modal_image);
+            $data['promo_modal_image'] = null;
+        }
+
         return $data;
     }
 
@@ -66,6 +74,7 @@ class StoreFileService
         $this->publicFileService->deleteMany($store->categories->pluck('image'));
         $this->deletePublicFile($store->cover_image);
         $this->deletePublicFile($store->logo_image);
+        $this->deletePublicFile($store->promo_modal_image);
     }
 
     private function deleteBannerImageIfUnused(?string $image, int $storeId): void

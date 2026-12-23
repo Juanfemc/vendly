@@ -110,6 +110,7 @@
                                 <details class="vendly-order-actions">
                                     <summary>Gestionar</summary>
                                     <div>
+                                        <a href="{{ route('admin.orders.show', $order) }}" class="btn btn-secondary">Ver detalle del pedido</a>
                                         <form method="POST" action="{{ route('admin.orders.manage', $order) }}" data-confirm-delete data-confirm-message="¿Confirmar los cambios del pedido y del pago?" data-confirm-submit-label="Guardar cambios">
                                             @csrf
                                             @method('PATCH')

@@ -14,6 +14,8 @@
         && ! $mercadoPagoExpired
         && (! $mercadoPagoAccount->expires_at || $mercadoPagoAccount->expires_at->isFuture());
     $wompiReady = $wompiAccount?->isWompiReady();
+    $addiConfigured = $addiAccount?->isAddiAllyVerified();
+    $addiSettings = $addiAccount?->addiSettings() ?? [];
 @endphp
 
 <style>
@@ -550,6 +552,107 @@
     @endif
 
     <section class="payment-methods" aria-label="Métodos de pago disponibles">
+        <article class="payment-method">
+            <div class="payment-method__main">
+                <span class="payment-method__icon" style="background:#fff4e8;color:#f97316" aria-hidden="true">
+                    <strong style="font-size:30px;letter-spacing:-1px">addi</strong>
+                </span>
+
+                <div>
+                    <div class="payment-method__heading">
+                        <h3 class="payment-method__title">Addi</h3>
+                        @if($addiConfigured)
+                            <span class="payment-status">Aliado validado</span>
+                        @else
+                            <span class="payment-status payment-status--warning">Requiere configuración</span>
+                        @endif
+                    </div>
+                    <p class="payment-method__copy">Permite que tus clientes soliciten financiación y paguen a cuotas.</p>
+                    <div class="payment-method__meta" aria-label="Datos de Addi">
+                        <span class="payment-method__meta-item">Ambiente: {{ ($addiAccount?->mode ?? 'sandbox') === 'production' ? 'Producción' : 'Pruebas' }}</span>
+                        <span class="payment-method__meta-item">{{ $addiSettings['ally_slug'] ?? 'Sin ally slug' }}</span>
+                        <span class="payment-method__meta-item">Credenciales cifradas</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="payment-method__side">
+                <div class="payment-method__state">
+                    <span class="payment-method__action-icon {{ $addiConfigured ? '' : 'payment-method__action-icon--warning' }}" aria-hidden="true">
+                        @if($addiConfigured)
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M5 12.5l4 4L19 6.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        @else
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M14.7 6.3a4 4 0 0 0-5.1 5.1L4 17v3h3l5.6-5.6a4 4 0 0 0 5.1-5.1l-2.6 2.6-3-3 2.6-2.6Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        @endif
+                    </span>
+                    <span>
+                        <strong class="payment-method__action-title">{{ $addiConfigured ? 'Aliado validado' : 'Conectar Addi' }}</strong>
+                        <span class="payment-method__action-copy">{{ $addiConfigured ? 'El checkout queda pendiente de certificación y activación.' : 'Ingresa las credenciales entregadas por Addi.' }}</span>
+                    </span>
+                </div>
+            </div>
+
+            <div class="payment-method__details">
+                <details class="payment-config" @if($errors->has('ally_slug') || $errors->has('client_id')) open @endif>
+                    <summary>{{ $addiConfigured ? 'Editar configuración de Addi' : 'Configurar Addi' }}</summary>
+
+                    <form method="POST" action="{{ route('admin.payments.addi.update') }}" class="settings-form">
+                        @csrf
+
+                        <label class="settings-toggle">
+                            <input type="checkbox" name="enabled" value="1">
+                            <span>Validar comercio Addi en sandbox</span>
+                        </label>
+
+                        <div class="payment-config__grid">
+                            <label class="field-wrap">
+                                <span class="field-label">Modo</span>
+                                <select class="input" name="mode">
+                                    <option value="sandbox" @selected(($addiAccount?->mode ?? 'sandbox') === 'sandbox')>Pruebas</option>
+                                    <option value="production" @selected(($addiAccount?->mode ?? 'sandbox') === 'production')>Producción (requiere certificación)</option>
+                                </select>
+                            </label>
+
+                            <label class="field-wrap">
+                                <span class="field-label">Ally slug</span>
+                                <input class="input" type="text" name="ally_slug" value="{{ old('ally_slug', $addiSettings['ally_slug'] ?? '') }}" placeholder="Identificador entregado por Addi" required>
+                            </label>
+
+                            <label class="field-wrap">
+                                <span class="field-label">Client ID</span>
+                                <input class="input" type="text" name="client_id" value="{{ old('client_id', $addiAccount?->public_key) }}" placeholder="Client ID de Addi">
+                            </label>
+
+                            <label class="field-wrap">
+                                <span class="field-label">Client secret</span>
+                                <input class="input" type="password" name="client_secret" value="" placeholder="{{ $addiAccount?->private_key ? 'Guardado. Escribe uno nuevo para cambiarlo.' : 'Client secret de Addi' }}">
+                            </label>
+
+                            <label class="field-wrap">
+                                <span class="field-label">Usuario Basic Auth del webhook</span>
+                                <input class="input" type="text" name="callback_username" value="{{ old('callback_username', $addiAccount?->provider_user_id) }}" placeholder="Usuario de notificaciones">
+                            </label>
+
+                            <label class="field-wrap">
+                                <span class="field-label">Contraseña Basic Auth del webhook</span>
+                                <input class="input" type="password" name="callback_password" value="" placeholder="{{ $addiAccount?->events_secret ? 'Guardada. Escribe una nueva para cambiarla.' : 'Contraseña de notificaciones' }}">
+                            </label>
+                        </div>
+
+                        @if ($errors->any())
+                            <div class="flash error">{{ $errors->first() }}</div>
+                        @endif
+
+                        <div class="payment-config__actions">
+                            <button type="submit" class="payment-action-button payment-action-button--orange">
+                                {{ $addiConfigured ? 'Guardar Addi' : 'Guardar configuración' }}
+                            </button>
+                        </div>
+                    </form>
+                </details>
+            </div>
+        </article>
+
         <article class="payment-method">
             <div class="payment-method__main">
                 <span class="payment-method__icon" aria-hidden="true">

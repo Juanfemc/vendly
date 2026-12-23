@@ -115,6 +115,45 @@ class OrderController extends Controller
         return view('admin.orders.index', compact('orders', 'statusOptions', 'statusFilterOptions', 'selectedStatus', 'paymentStatusOptions', 'paymentManagementOptions', 'selectedPaymentStatus', 'totalOrders'));
     }
 
+    public function show(Order $order)
+    {
+        $this->authorize('view', $order);
+
+        $order->load(['items.product', 'store']);
+
+        return view('admin.orders.show', compact('order'));
+    }
+
+    public function updateShipping(Request $request, Order $order)
+    {
+        $this->authorize('update', $order);
+
+        if (! Order::supportsShippingTrackingColumns()) {
+            return back()->withErrors([
+                'shipping' => 'Ejecuta las migraciones para activar el seguimiento de envíos.',
+            ]);
+        }
+
+        $validated = $request->validate([
+            'shipping_carrier' => ['nullable', 'string', 'max:120'],
+            'tracking_number' => ['nullable', 'string', 'max:120'],
+            'tracking_url' => ['nullable', 'url', 'max:2048'],
+        ]);
+
+        $hasTracking = filled($validated['shipping_carrier'] ?? null)
+            || filled($validated['tracking_number'] ?? null)
+            || filled($validated['tracking_url'] ?? null);
+
+        $order->update([
+            ...$validated,
+            'shipped_at' => $order->shipped_at
+                ?: (($order->status === 'enviado' && $hasTracking) ? now() : null),
+        ]);
+
+        return redirect()->route('admin.orders.show', $order)
+            ->with('success', 'Información de envío actualizada.');
+    }
+
     public function updateStatus(Request $request, Order $order)
     {
         $user = auth()->user();
@@ -139,9 +178,17 @@ class OrderController extends Controller
         }
 
         $this->authorize('update', $order);
-        $order->update([
+        $updates = [
             'status' => $validated['status'],
-        ]);
+        ];
+
+        if ($validated['status'] === 'enviado'
+            && Order::supportsShippingTrackingColumns()
+            && ! $order->shipped_at) {
+            $updates['shipped_at'] = now();
+        }
+
+        $order->update($updates);
 
         $this->adminUpdateService->record(
             'Pedido actualizado',
@@ -245,6 +292,12 @@ class OrderController extends Controller
             $updates['paid_at'] = null;
         }
 
+        if (($updates['status'] ?? null) === 'enviado'
+            && Order::supportsShippingTrackingColumns()
+            && ! $order->shipped_at) {
+            $updates['shipped_at'] = now();
+        }
+
         DB::transaction(fn () => $order->update($updates));
 
         if (in_array($paymentStatus, [
@@ -321,4 +374,5 @@ class OrderController extends Controller
 
         return redirect('/admin/orders')->with('success', 'Pedido eliminado.');
     }
+
 }
